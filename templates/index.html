@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRSE Power Purchase Billing — PSPCL</title>
+<style>
+  :root{--blue:#1f4e79;--blue2:#2e75b6;--bg:#f2f5f9;--card:#fff;--line:#d9e2ec;--txt:#1a2b3c;--mut:#5b6b7c;--ok:#1e7e34;--warn:#b7791f;--bad:#c0392b}
+  *{box-sizing:border-box} body{margin:0;font-family:Segoe UI,system-ui,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+  header{background:var(--blue);color:#fff;padding:14px 22px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+  header h1{font-size:19px;margin:0} header .sub{font-size:12px;opacity:.85}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  select,input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  button{background:var(--blue2);color:#fff;border-color:var(--blue2);cursor:pointer;font-weight:600}
+  button:hover{background:var(--blue)} button.ghost{background:#fff;color:var(--blue)}
+  button.danger{background:var(--bad);border-color:var(--bad)}
+  nav{background:#fff;border-bottom:1px solid var(--line);padding:0 16px;display:flex;gap:4px;flex-wrap:wrap}
+  nav button{background:none;color:var(--txt);border:none;border-bottom:3px solid transparent;border-radius:0;padding:12px 16px;font-weight:600}
+  nav button.on{color:var(--blue);border-bottom-color:var(--blue2)}
+  main{padding:18px;max-width:1500px;margin:0 auto}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card .lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+  .card .val{font-size:22px;font-weight:700;margin-top:4px}
+  .card .note{font-size:12px;color:var(--mut);margin-top:2px}
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px} .grid2b{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.grid2,.grid2b{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  .panel h2{font-size:15px;margin:0 0 10px;color:var(--blue)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{background:#eef3f9;color:var(--blue);position:sticky;top:0}
+  td.l,th.l{text-align:left} .wrap{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:8px}
+  .num{font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700}
+  .bA{background:#e3f2fd;color:#1565c0}.bB{background:#fff3e0;color:#e65100}.bC{background:#f3e5f5;color:#6a1b9a}
+  .bD{background:#e8f5e9;color:#2e7d32}.bE{background:#fce4ec;color:#ad1457}.bF{background:#efebe9;color:#4e342e}
+  .alert{padding:10px 14px;border-radius:8px;margin-bottom:10px;font-size:13px}
+  .alert.warn{background:#fff8e1;border:1px solid #ffe082}.alert.bad{background:#fdecea;border:1px solid #f5c6cb}.alert.ok{background:#e8f5e9;border:1px solid #a5d6a7}
+  input.cell{width:110px;text-align:right;padding:4px 6px}
+  input.cell.calc{background:#f4f7fb;color:var(--mut)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .sp{flex:1}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal.open{display:flex}
+  .modal .box{background:#fff;border-radius:12px;padding:20px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+  .modal label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}
+  .modal input,.modal select{width:100%}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .small{font-size:12px;color:var(--mut)} .hidden{display:none!important}
+  .toast{position:fixed;bottom:18px;right:18px;background:var(--blue);color:#fff;padding:12px 18px;border-radius:8px;display:none;z-index:99;font-weight:600}
+  canvas{width:100%;height:260px}
+  @media print{header,nav,.toolbar,.no-print{display:none} main{padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>⚡ NRSE Power Purchase Billing — PSPCL</h1>
+    <div class="sub">Solar &amp; Non-Solar generation billing from generators · replaces per-plant Excel files + compiled monthwise sheet</div>
+  </div>
+  <div class="controls">
+    <label>Financial Year
+      <select id="fySel" onchange="onFy()"><option value="2026">2026-27</option></select>
+    </label>
+    <label>Month
+      <select id="monthSel" onchange="onMonth()"></select>
+    </label>
+  </div>
+</header>
+<nav>
+  <button id="tab-dash" class="on" onclick="show('dash')">📊 Dashboard</button>
+  <button id="tab-bill" onclick="show('bill')">🧾 Monthly Billing</button>
+  <button id="tab-proj" onclick="show('proj')">🏭 Projects</button>
+  <button id="tab-io" onclick="show('io')">⇪ Import / Export</button>
+</nav>
+<main>
+
+<!-- ============ DASHBOARD ============ -->
+<section id="sec-dash">
+  <div id="dashAlerts"></div>
+  <div class="cards" id="kpis"></div>
+  <div class="grid2">
+    <div class="panel"><h2>Month-wise trend — Net Units (MU) &amp; Total Amount (₹ Cr)</h2><canvas id="chart" width="900" height="260"></canvas></div>
+    <div class="panel"><h2>Top 10 generators this month (by amount)</h2><div id="top10"></div></div>
+  </div>
+  <div class="grid2b">
+    <div class="panel"><h2>Category-wise (Solar / Non-Solar / Interstate / Bundled)</h2><div id="bySection"></div></div>
+    <div class="panel"><h2>Voltage-level wise (11 / 33 / 66 / 132 kV)</h2><div id="byVoltage"></div></div>
+  </div>
+  <div class="grid2b">
+    <div class="panel"><h2>Non-Solar sub-categories</h2><div id="bySub"></div></div>
+    <div class="panel"><h2>⚠ Zero generation &amp; pending entries</h2><div id="alerts2"></div></div>
+  </div>
+</section>
+
+<!-- ============ BILLING ============ -->
+<section id="sec-bill" class="hidden">
+  <div class="toolbar">
+    <strong id="billTitle">Monthly Billing</strong>
+    <span class="small" id="billProg"></span>
+    <span class="sp"></span>
+    <input id="billSearch" placeholder="🔍 Search project / grid…" oninput="renderBill()">
+    <select id="billSec" onchange="renderBill()">
+      <option value="">All categories</option>
+    </select>
+    <select id="unitSel" onchange="renderBill()">
+      <option value="1">Units: kWh</option><option value="100000">Units: MU</option><option value="10000000">Units: LU</option>
+    </select>
+    <button onclick="saveBill()">💾 Save month</button>
+    <button class="ghost" onclick="window.print()">🖨 Print</button>
+  </div>
+  <div class="alert ok">Enter only <b>Export</b>, <b>Import</b>, <b>Prior-period amount</b> and <b>Adjustment</b> — Net Units, Current Amount and Total are calculated automatically, exactly like your Excel formulas.</div>
+  <div class="wrap"><table id="billTable"></table></div>
+  <p class="small">Current Amount = ROUND(Net Units × Tariff, 0) + Adjustment · Total = Current + Prior Period. Negative prior-period amounts (reversals) are allowed.</p>
+</section>
+
+<!-- ============ PROJECTS ============ -->
+<section id="sec-proj" class="hidden">
+  <div class="toolbar">
+    <strong>Project Master</strong><span class="small" id="projCount"></span><span class="sp"></span>
+    <input id="projSearch" placeholder="🔍 Search…" oninput="renderProj()">
+    <select id="projSec" onchange="renderProj()"><option value="">All categories</option></select>
+    <button onclick="openProj()">＋ Add project</button>
+  </div>
+  <div class="wrap"><table id="projTable"></table></div>
+</section>
+
+<!-- ============ IMPORT / EXPORT ============ -->
+<section id="sec-io" class="hidden">
+  <div class="grid2b">
+    <div class="panel">
+      <h2>📥 Import existing Excel sheet</h2>
+      <p class="small">Upload your <b>NRSE Monthwise Generation sheet (.xlsx)</b> — projects, tariffs and monthly Export/Import/Prior data are loaded automatically, replacing current data.</p>
+      <input type="file" id="fileIn" accept=".xlsx,.xlsm">
+      <button onclick="importExcel()" style="margin-top:10px">Import sheet</button>
+      <div id="importMsg" style="margin-top:10px"></div>
+    </div>
+    <div class="panel">
+      <h2>📤 Export monthwise sheet</h2>
+      <p class="small">Downloads an Excel file in the <b>same layout as your office sheet</b> — 3 sheets (kWh, MU, LU), section totals, H1 / H2 / Cumulative blocks, with live formulas.</p>
+      <button onclick="exportExcel()">⬇ Download NRSE Monthwise sheet (.xlsx)</button>
+      <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+      <h2>🔄 Restore demo data</h2>
+      <p class="small">Reload the 193 projects &amp; Apr–Oct 2026 billing extracted from your attached sheet.</p>
+      <button class="ghost" onclick="resetSeed()">Restore original data</button>
+      <div id="seedMsg" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>How this replaces your current process</h2>
+    <table>
+      <tr><th class="l">Before (Excel)</th><th class="l">After (this software)</th></tr>
+      <tr><td class="l">One Excel file per plant (180+ files)</td><td class="l">One project master — each plant entered once, tariff &amp; capacity stored</td></tr>
+      <tr><td class="l">Copy-paste each plant's month data into the compiled sheet</td><td class="l">Type Export/Import once per month in the billing grid — totals update instantly</td></tr>
+      <tr><td class="l">Manual SUM totals, easy to break a formula</td><td class="l">Automatic category, voltage &amp; grand totals; zero-generation and missing-entry alerts</td></tr>
+      <tr><td class="l">Separate MU / LU sheets maintained by hand</td><td class="l">One click export recreates kWh + MU + LU sheets with formulas</td></tr>
+    </table>
+  </div>
+</section>
+</main>
+
+<!-- Project modal -->
+<div class="modal" id="projModal">
+  <div class="box">
+    <h2 style="margin-top:0" id="projModalTitle">Add project</h2>
+    <input type="hidden" id="p_id">
+    <div class="row2">
+      <div><label>Sr. No.</label><input id="p_sr" type="number"></div>
+      <div><label>Category</label><select id="p_section"></select></div>
+    </div>
+    <label>Name of Project</label><input id="p_name">
+    <div class="row2">
+      <div><label>Installed Capacity (MW)</label><input id="p_inst" type="number" step="any"></div>
+      <div><label>Contracted Capacity (MW)</label><input id="p_cap" type="number" step="any"></div>
+    </div>
+    <div class="row2">
+      <div><label>Evacuation Voltage (kV)</label><select id="p_volt"><option value="">—</option><option>11</option><option>33</option><option>66</option><option>132</option><option>220</option></select></div>
+      <div><label>Tariff (₹/kWh)</label><input id="p_tariff" type="number" step="any"></div>
+    </div>
+    <label>Grid Attached (Substation)</label><input id="p_grid">
+    <label>Sub-category (Non-Solar: Bagasse / Biomass / Biogas / Waste to Energy / Mini Hydel…)</label><input id="p_sub">
+    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+      <button class="ghost" onclick="closeProj()">Cancel</button>
+      <button onclick="saveProj()">Save project</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=(n,d=0)=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const cr=n=>'₹ '+fmt(n/1e7,2)+' Cr';
+const mu=n=>fmt(n/1e6,2)+' MU';
+let MONTHS=[], SECTIONS={}, projects=[], billRows=[], summary=null, curMonth='';
+
+async function api(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(await r.text());return r.json()}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+
+function show(k){['dash','bill','proj','io'].forEach(x=>{$('sec-'+x).classList.toggle('hidden',x!==k);$('tab-'+x).classList.toggle('on',x===k)});
+  if(k==='dash')loadDash(); if(k==='bill')loadBill(); if(k==='proj')renderProj();}
+
+async function init(){
+  const r=await fetch('/'); // page already rendered with months/sections via template vars below
+  MONTHS=window.__MONTHS__; SECTIONS=window.__SECTIONS__;
+  $('monthSel').innerHTML=MONTHS.map(m=>`<option value="${m}">${m}</option>`).join('');
+  curMonth='2026-10'; $('monthSel').value=curMonth;
+  const secOpts=Object.entries(SECTIONS).map(([k,v])=>`<option value="${k}">${k} — ${v}</option>`).join('');
+  $('billSec').innerHTML='<option value="">All categories</option>'+secOpts;
+  $('projSec').innerHTML='<option value="">All categories</option>'+secOpts;
+  $('p_section').innerHTML=secOpts;
+  projects=await api('/api/projects');
+  loadDash();
+}
+function onFy(){location.reload()}
+function onMonth(){curMonth=$('monthSel').value;loadDash();if(!$('sec-bill').classList.contains('hidden'))loadBill()}
+
+/* ---------- Dashboard ---------- */
+async function loadDash(){
+  summary=await api('/api/summary?month='+curMonth);
+  const t=summary.totals, ml=curMonth;
+  $('kpis').innerHTML=`
+    <div class="card"><div class="lbl">Projects</div><div class="val">${summary.project_count}</div><div class="note">Contracted ${fmt(summary.contracted_mw,1)} MW · Installed ${fmt(summary.installed_mw,1)} MW</div></div>
+    <div class="card"><div class="lbl">${ml} Net Units</div><div class="val">${mu(t.net)}</div><div class="note">Export ${mu(t.export)} − Import ${mu(t.import)}</div></div>
+    <div class="card"><div class="lbl">${ml} Current Amount</div><div class="val">${cr(t.current)}</div><div class="note">${fmt(t.current)} Rs.</div></div>
+    <div class="card"><div class="lbl">${ml} Prior Period</div><div class="val">${cr(t.prior)}</div><div class="note">${fmt(t.prior)} Rs.</div></div>
+    <div class="card"><div class="lbl">${ml} Total Payable</div><div class="val">${cr(t.total)}</div><div class="note">${fmt(t.total)} Rs.</div></div>
+    <div class="card"><div class="lbl">FY Cumulative</div><div class="val">${cr(summary.trend.reduce((s,x)=>s+x.total,0))}</div><div class="note">${mu(summary.trend.reduce((s,x)=>s+x.net,0))} net units</div></div>`;
+  const pend=summary.pending.length, zero=summary.zero_gen.length;
+  $('dashAlerts').innerHTML=(pend?`<div class="alert warn">⏳ <b>${pend} projects</b> have no entry for ${ml} yet — open <b>Monthly Billing</b> to fill them.</div>`:'')
+    +(zero?`<div class="alert bad">⚠ <b>${zero} projects</b> show zero generation in ${ml} — check if the plant was shut down or data is missing.</div>`:'')
+    +(!pend&&!zero?`<div class="alert ok">✅ All projects have entries for ${ml} and generation is recorded.</div>`:'');
+  drawChart(summary.trend);
+  // top 10
+  const rows=await api('/api/billing?month='+curMonth);
+  const top=[...rows].sort((a,b)=>b.total-a.total).slice(0,10);
+  $('top10').innerHTML='<table><tr><th class="l">Project</th><th>Net (MU)</th><th>Amount (₹)</th></tr>'+
+    top.map(r=>`<tr><td class="l">${r.name}</td><td class="num">${fmt(r.net/1e6,2)}</td><td class="num">${fmt(r.total)}</td></tr>`).join('')+'</table>';
+  // by section
+  $('bySection').innerHTML='<table><tr><th class="l">Category</th><th>Projects</th><th>Net (MU)</th><th>Total (₹)</th></tr>'+
+    Object.entries(summary.by_section).map(([k,v])=>`<tr><td class="l"><span class="badge b${k}">${k}</span> ${SECTIONS[k]||k}</td><td class="num">${v.count}</td><td class="num">${fmt(v.net/1e6,2)}</td><td class="num">${fmt(v.total)}</td></tr>`).join('')+'</table>';
+  $('byVoltage').innerHTML='<table><tr><th class="l">Voltage</th><th>Projects</th><th>Net (MU)</th><th>Total (₹)</th></tr>'+
+    Object.entries(summary.by_voltage).sort().map(([k,v])=>`<tr><td class="l">${k} kV</td><td class="num">${v.count}</td><td class="num">${fmt(v.net/1e6,2)}</td><td class="num">${fmt(v.total)}</td></tr>`).join('')+'</table>';
+  $('bySub').innerHTML=Object.keys(summary.by_sub).length?'<table><tr><th class="l">Sub-category</th><th>Projects</th><th>Net (MU)</th><th>Total (₹)</th></tr>'+
+    Object.entries(summary.by_sub).map(([k,v])=>`<tr><td class="l">${k}</td><td class="num">${v.count}</td><td class="num">${fmt(v.net/1e6,2)}</td><td class="num">${fmt(v.total)}</td></tr>`).join('')+'</table>':'<p class="small">No Non-Solar sub-category data for this month.</p>';
+  $('alerts2').innerHTML=
+    (zero?`<b>Zero generation (${zero}):</b><ul style="margin:6px 0;padding-left:18px">${zero.slice(0,12).map(z=>`<li>${z.name} <span class="small">(${z.contracted_cap||'—'} MW)</span></li>`).join('')}</ul>`:'')
+    +(pend?`<b>Pending entries (${pend}):</b><ul style="margin:6px 0;padding-left:18px">${pend.slice(0,12).map(z=>`<li>${z.name}</li>`).join('')}</ul>`:'')
+    +(!zero&&!pend?'<p class="small">Nothing to flag 🎉</p>':'');
+}
+function drawChart(trend){
+  const cv=$('chart'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  const data=trend.filter(t=>t.net!==0||t.total!==0);
+  if(!data.length){ctx.fillStyle='#888';ctx.font='14px Arial';ctx.fillText('No data yet for this FY',20,40);return}
+  const maxU=Math.max(...data.map(d=>d.net)),maxA=Math.max(...data.map(d=>d.total));
+  const bw=W/data.length,pad=30,base=H-30;
+  ctx.font='11px Arial';
+  data.forEach((d,i)=>{
+    const x=pad+i*bw,bw2=Math.min(34,bw*0.55);
+    const hu=(d.net/maxU)*(base-50),ha=(d.total/maxA)*(base-50);
+    ctx.fillStyle='#2e75b6';ctx.fillRect(x,base-hu,bw2,hu);
+    ctx.fillStyle='#ed7d31';ctx.fillRect(x+bw2+2,base-ha,bw2,ha);
+    ctx.fillStyle='#333';ctx.textAlign='center';
+    ctx.fillText(d.month.slice(2),x+bw2,base+14);
+    ctx.fillText(fmt(d.net/1e6,0),x+bw2,base-hu-4);
+  });
+  ctx.textAlign='left';ctx.fillStyle='#2e75b6';ctx.fillRect(10,8,12,12);ctx.fillStyle='#333';ctx.fillText('Net Units (MU)',26,18);
+  ctx.fillStyle='#ed7d31';ctx.fillRect(120,8,12,12);ctx.fillStyle='#333';ctx.fillText('Total Amount (₹)',136,18);
+}
+
+/* ---------- Billing ---------- */
+async function loadBill(){billRows=await api('/api/billing?month='+curMonth);renderBill()}
+function renderBill(){
+  const q=($('billSearch').value||'').toLowerCase(),sec=$('billSec').value,div=+($('unitSel').value||1);
+  $('billTitle').textContent='Monthly Billing — '+curMonth;
+  const entered=billRows.filter(r=>r.has_entry).length;
+  $('billProg').textContent=`${entered}/${billRows.length} projects entered`;
+  const rows=billRows.filter(r=>(!sec||r.section===sec)&&(!q||r.name.toLowerCase().includes(q)||(r.grid||'').toLowerCase().includes(q)));
+  let h='<tr><th class="l">Sr</th><th class="l">Project</th><th class="l">Cat</th><th>Tariff ₹</th><th>Export</th><th>Import</th><th>Net</th><th>Current Amt ₹</th><th>Prior Amt ₹</th><th>Adj ₹</th><th>Total ₹</th></tr>';
+  let T={e:0,i:0,n:0,c:0,p:0,a:0,t:0};
+  rows.forEach(r=>{
+    const net=r.export-r.import,cur=Math.round(net*(r.tariff||0))+(r.adjustment||0),tot=cur+(r.prior||0);
+    T.e+=r.export;T.i+=r.import;T.n+=net;T.c+=cur;T.p+=r.prior||0;T.a+=r.adjustment||0;T.t+=tot;
+    h+=`<tr><td>${r.sr||''}</td><td class="l">${r.name}<br><span class="small">${r.grid||''}</span></td>
+      <td><span class="badge b${r.section}">${r.section}</span></td><td class="num">${r.tariff??'—'}</td>
+      <td><input class="cell" data-id="${r.id}" data-f="export" value="${r.export||''}" oninput="upd(this)"></td>
+      <td><input class="cell" data-id="${r.id}" data-f="import" value="${r.import||''}" oninput="upd(this)"></td>
+      <td class="num" id="net-${r.id}">${fmt(net/div,2)}</td>
+      <td class="num" id="cur-${r.id}">${fmt(cur)}</td>
+      <td><input class="cell" data-id="${r.id}" data-f="prior" value="${r.prior||''}" oninput="upd(this)"></td>
+      <td><input class="cell" data-id="${r.id}" data-f="adjustment" value="${r.adjustment||''}" oninput="upd(this)"></td>
+      <td class="num" id="tot-${r.id}"><b>${fmt(tot)}</b></td></tr>`;
+  });
+  h+=`<tr style="background:#eef3f9;font-weight:700"><td></td><td class="l">TOTAL (${rows.length} projects)</td><td></td><td></td>
+    <td class="num">${fmt(T.e/div,2)}</td><td class="num">${fmt(T.i/div,2)}</td><td class="num">${fmt(T.n/div,2)}</td>
+    <td class="num">${fmt(T.c)}</td><td class="num">${fmt(T.p)}</td><td class="num">${fmt(T.a)}</td><td class="num">${fmt(T.t)}</td></tr>`;
+  $('billTable').innerHTML=h;
+}
+function upd(el){
+  const id=+el.dataset.id,f=el.dataset.f,r=billRows.find(x=>x.id===id);if(!r)return;
+  r[f]=parseFloat(el.value)||0;r.has_entry=true;
+  const net=r.export-r.import,cur=Math.round(net*(r.tariff||0))+(r.adjustment||0),tot=cur+(r.prior||0);
+  const div=+($('unitSel').value||1);
+  $('net-'+id).textContent=fmt(net/div,2);$('cur-'+id).textContent=fmt(cur);$('tot-'+id).innerHTML='<b>'+fmt(tot)+'</b>';
+}
+async function saveBill(){
+  const entries=billRows.map(r=>({project_id:r.id,export:r.export||0,import:r.import||0,prior:r.prior||0,adjustment:r.adjustment||0}));
+  await api('/api/billing',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:curMonth,entries})});
+  toast('✅ Saved '+curMonth);loadDash();
+}
+
+/* ---------- Projects ---------- */
+function renderProj(){
+  const q=($('projSearch').value||'').toLowerCase(),sec=$('projSec').value;
+  const rows=projects.filter(p=>(!sec||p.section===sec)&&(!q||p.name.toLowerCase().includes(q)||(p.grid||'').toLowerCase().includes(q)));
+  $('projCount').textContent=rows.length+' of '+projects.length+' projects';
+  $('projTable').innerHTML='<tr><th class="l">Sr</th><th class="l">Name of Project</th><th class="l">Cat</th><th>Inst MW</th><th>Contr MW</th><th>Volt</th><th class="l">Grid Attached</th><th>Tariff ₹</th><th class="l">Sub-cat</th><th></th></tr>'+
+    rows.map(p=>`<tr><td>${p.sr||''}</td><td class="l">${p.name}</td><td><span class="badge b${p.section}">${p.section}</span></td>
+      <td class="num">${p.inst_cap??'—'}</td><td class="num">${p.contracted_cap??'—'}</td><td class="num">${p.voltage??'—'}</td>
+      <td class="l">${p.grid||''}</td><td class="num">${p.tariff??'—'}</td><td class="l">${p.sub_category||''}</td>
+      <td><button class="ghost" onclick="openProj(${p.id})">✏️</button> <button class="danger" onclick="delProj(${p.id})">🗑</button></td></tr>`).join('');
+}
+function openProj(id){
+  const p=id?projects.find(x=>x.id===id):null;
+  $('projModalTitle').textContent=p?'Edit project':'Add project';
+  $('p_id').value=p?p.id:'';$('p_sr').value=p?.sr||'';$('p_name').value=p?.name||'';
+  $('p_inst').value=p?.inst_cap||'';$('p_cap').value=p?.contracted_cap||'';$('p_volt').value=p?.voltage||'';
+  $('p_grid').value=p?.grid||'';$('p_tariff').value=p?.tariff||'';$('p_section').value=p?.section||'A';$('p_sub').value=p?.sub_category||'';
+  $('projModal').classList.add('open');
+}
+function closeProj(){$('projModal').classList.remove('open')}
+async function saveProj(){
+  const d={sr:+$('p_sr').value||null,name:$('p_name').value,inst_cap:+$('p_inst').value||null,contracted_cap:+$('p_cap').value||null,
+    voltage:+$('p_volt').value||null,grid:$('p_grid').value,tariff:+$('p_tariff').value||null,section:$('p_section').value,sub_category:$('p_sub').value||null};
+  const id=$('p_id').value;
+  if(id)await api('/api/projects/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  else await api('/api/projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  projects=await api('/api/projects');closeProj();renderProj();toast('✅ Project saved');
+}
+async function delProj(id){if(!confirm('Remove this project? Its billing entries will be hidden.'))return;
+  await api('/api/projects/'+id,{method:'DELETE'});projects=await api('/api/projects');renderProj();toast('Removed')}
+
+/* ---------- Import / Export ---------- */
+async function importExcel(){
+  const f=$('fileIn').files[0];if(!f){$('importMsg').innerHTML='<span class="small">Please choose a file first.</span>';return}
+  const fd=new FormData();fd.append('file',f);
+  $('importMsg').textContent='Importing…';
+  try{const r=await api('/api/import-excel',{method:'POST',body:fd});
+    $('importMsg').innerHTML=`<div class="alert ok">✅ Imported <b>${r.projects} projects</b> and <b>${r.entries} monthly entries</b> for months: ${r.months.join(', ')}</div>`;
+    projects=await api('/api/projects');loadDash();
+  }catch(e){$('importMsg').innerHTML='<div class="alert bad">'+e.message+'</div>'}
+}
+function exportExcel(){window.location='/api/export-excel?fy='+$('fySel').value;toast('⬇ Download started')}
+async function resetSeed(){if(!confirm('Restore original 193-project data? Current changes will be replaced.'))return;
+  const r=await api('/api/reset-seed',{method:'POST'});$('seedMsg').innerHTML=`<div class="alert ok">✅ Restored ${r.projects} projects, ${r.entries} entries.</div>`;
+  projects=await api('/api/projects');loadDash();}
+
+window.__MONTHS__={{ months|tojson }};window.__SECTIONS__={{ sections|tojson }};
+init();
+</script>
+</body>
+</html>
