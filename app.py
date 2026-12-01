@@ -138,6 +138,7 @@ def load_seed():
     db = sqlite3.connect(DB_PATH)
     db.execute("DELETE FROM billing")
     db.execute("DELETE FROM projects")
+    db.execute("DELETE FROM sqlite_sequence WHERE name IN ('projects','billing')")
     id_map = {}
     for p in seed["projects"]:
         cur = db.execute(
